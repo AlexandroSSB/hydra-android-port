@@ -1,95 +1,63 @@
 <div align="center">
 
-[<img src="resources/icon.png" width="144"/>](https://hydralauncher.gg)
+[<img src="resources/icon.png" width="128"/>](https://github.com/AlexandroSSB/hydra)
 
-  <h1 align="center">Hydra Launcher</h1>
+# Hydra Launcher — Android Port
 
-  <p align="center">
-    <strong>Hydra Launcher is a gaming platform created to be the single tool that you need in order to manage your gaming library, from PC games to the classics.</strong>
-  </p>
-
-[![build](https://img.shields.io/github/actions/workflow/status/hydralauncher/hydra/build.yml?branch=main)](https://github.com/hydralauncher/hydra/actions/workflows/build.yml)
-[![release](https://img.shields.io/github/v/release/hydralauncher/hydra)](https://github.com/hydralauncher/hydra/releases)
-
-![Hydra Launcher Home Page](docs/screenshot.png)
+**Unofficial Android handheld port of [Hydra Launcher](https://github.com/hydralauncher/hydra) (Rust v5.0.4 + Kotlin / Jetpack Compose), built for controller-first gaming on Android handhelds (AYN Thor, Odin, Retroid, etc.) paired with [DroidDeck Hydra](https://github.com/AlexandroSSB/DroidDeck).**
 
 </div>
 
-## Download
+> **Requires Companion App:** To launch PC games, run 1-tap repack `setup.exe` installers with full gamepad control, tune per-game Proton/FEX settings, and sync Proton-prefix saves & achievements, install the companion fork **[AlexandroSSB/DroidDeck (`hydra-bridge`)](https://github.com/AlexandroSSB/DroidDeck)**. That DroidDeck fork is built specifically to work in pair with this Hydra Android port and installs side-by-side (`com.droiddeck.hydra`) without replacing official DroidDeck.
 
-Get Hydra for Windows and Linux at [hydralauncher.gg](https://hydralauncher.gg). There are no official macOS builds for now.
+---
 
 ## Features
 
-### Library
+- **Controller-First Handheld UI (Zero Touchscreen Needed):** Full deterministic gamepad navigation (`D-Pad` / analog stick, `LB`/`RB` tabs, `LT`/`RT` filters & sections, `R-Stick` scroll, `A`/`B`/`X`/`Y` actions) plus full touchscreen support.
+- **Rust Core v5.0.4 via JNI (`crates/hydra-android`):** Native LevelDB storage, pure-Rust BitTorrent engine (`librqbit`), Debrid providers (TorBox, Real-Debrid, AllDebrid, etc.), direct downloads, background foreground service, and archive extraction (`.zip`, `.7z`, `.rar`).
+- **Catalogue, Library & Social Parity:** Full Hydra catalogue with filters, NSFW toggle, ProtonDB / Steam Deck / HLTB / PC specs / ExoPlayer trailers, Hydra Cloud sign-in, friends, profiles, reviews, collections, SteamGridDB artwork, and 30+ languages matching desktop Hydra.
+- **1-Tap Repack Setup & Smart Game Launching (via [DroidDeck Hydra](https://github.com/AlexandroSSB/DroidDeck)):**
+  - Pre-fills `hydra-install.inf` (`/DIR=`, `/LANG=`, skips hanging web DirectX/VC++ tasks) with automatic **Guided (Controller Wizard)** mode for FitGirl/DODI repacks and **Unattended Silent** mode for clean Inno/GOG/NSIS/MSI installers (1-press toggle).
+  - Pre-flight `.bin` missing-part check & built-in MD5 verifier, pre-install folder diffing, automatic `.exe` binding, and Post-Install Completion / Recovery cards.
+  - Per-game **DroidDeck & Compat** tab in Game Options (live Proton version, FEX preset, Sync backend, resolution, MangoApp HUD, NoSteam direct launch, DirectController, launch options, and environment presets).
+  - Automatic `.hydra.json` + HD artwork (`cover.jpg`, `header.jpg`, `hero.jpg`, `logo.png`) export and auto-registration into DroidDeck / Steam UI.
+  - Automatic playtime tracking (`ACTION_DROIDDECK_SESSION_ENDED`), Android Home Screen shortcuts, scoped Proton-prefix `.zip` save backup/restore, **Hydra Cloud Saves v2** (`crates/hydra-cloud-save`), and local emulator achievement scanning.
 
-- Add games you own, or any executable as a custom game, and organize them with collections, favorites and pins
-- Import your Steam library, playtime and achievements by connecting your Steam account
-- Link your Epic Games account to import, install and launch your Epic library
-- Scan your drives for games that are already installed
-- Track playtime for everything you launch through Hydra
-- Customize covers, heroes, logos and icons, or pick artwork from SteamGridDB
-- Create desktop and Steam shortcuts for any game
+---
 
-### Catalogue
+## Companion Fork Setup
 
-- Navigate through a rich catalogue with a powerful suggestion algorithm
-- Discover new games that you haven't played before
-- Read and write reviews, unlocked once you have played a game for a while
-- See ProtonDB ratings on Linux before you install
+1. Install **Hydra Launcher Android** (this repo, branch `android-fork`).
+2. Install **[DroidDeck Hydra](https://github.com/AlexandroSSB/DroidDeck)** (`com.droiddeck.hydra`, branch `hydra-bridge`) — installs side-by-side alongside official DroidDeck (`com.droiddeck.launcher`).
+3. Open **DroidDeck Hydra** once to finish its Linux runtime / Proton setup.
+4. Grant **All Files Access** to Hydra Android, add your download sources (`library.hydra.wiki/sources` supported in-app), and start downloading & playing.
 
-### Downloads
+---
 
-- Built-in download manager with a queue, pause and resume, seeding control and automatic extraction
-- Debrid service support for faster downloads
+## Building from Source
 
-### Hydra Classics
+Requires **Android SDK (API 35)**, **Android NDK r28+**, **Java 17**, and **Rust (`aarch64-linux-android` target)**.
 
-- Point Hydra at your ROM folders and get a matched library with covers, metadata and one-click play
-- Works with DuckStation, PCSX2, RPCS3, shadPS4, PPSSPP, Dolphin and RetroArch, and can find or install them for you
-- Recomps: install community recompiled classics that run natively on PC, then point Hydra to your ROM and play
+```bash
+# 1. Configure NDK paths for Cargo (copy and replace <ANDROID_NDK_HOME>)
+cp .cargo/config.toml.android.example .cargo/config.toml
 
-### Achievements
+# 2. Build the native Rust JNI library for arm64-v8a
+cargo build --release -p hydra-android --target aarch64-linux-android
+mkdir -p android/app/src/main/jniLibs/arm64-v8a
+cp target/aarch64-linux-android/release/libhydra_android.so \
+   android/app/src/main/jniLibs/arm64-v8a/libhydra_android.so
 
-- Unlock achievements with in-game notifications and a custom unlock sound
-- Steam and Epic achievements merged into a single list per game
-- RetroAchievements integration for classic games, plus trophy tracking in RPCS3 and shadPS4
+# 3. Build the Android APK
+cd android
+./gradlew :app:assembleRelease
+```
 
-### Hydra Cloud
+---
 
-- Save your game progress in the cloud, with automatic sync and conflict resolution
-- Cloud saves for emulator games, memory cards included
-- Save your achievements on the cloud, then show and compare them with other users
-- Souvenirs: a screenshot saved at the moment an achievement unlocks
-- Animated profile pictures and banners
+## Upstream & License
 
-### Social
+Forked from [hydralauncher/hydra](https://github.com/hydralauncher/hydra). All credit for Hydra Launcher's core, API, and desktop client belongs to the upstream Hydra team and contributors.
 
-- Have a nice profile that shows what you are playing to your friends, with visibility controls
-- Add friends by friend code and chat with them without leaving the launcher
-- Capture screenshots with a hotkey or your gamepad, then share them on your profile
-- Climb the leaderboards for playtime, achievements, sessions and more
-
-### Everything else
-
-- Big Picture mode for controller-first play on the TV or a handheld
-- Decky Loader plugin for Steam Deck
-- Run Windows games on Linux through Proton and UMU, with per-game Proton versions, Wine prefixes, Winetricks, GameMode and MangoHud
-- [Custom themes](https://hydralauncher.gg/docs/custom-themes) with a built-in editor and a theme store
-- Available in more than 30 languages
-
-## Build from source and contributing
-
-Please refer to our documentation: [hydralauncher.gg/docs](https://hydralauncher.gg/docs/building-from-source)
-
-Hydra doesn't accept outside pull requests. Issues are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md). To report a vulnerability, see [SECURITY.md](SECURITY.md).
-
-## Contributors
-
-<a href="https://github.com/hydralauncher/hydra/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=hydralauncher/hydra" />
-</a>
-
-## License
-
-Hydra is licensed under the [Apache License 2.0 with the Commons Clause](LICENSE): you may use, change and share Hydra, but you may not sell it. Versions published before this license change stay under the MIT License. Some bundled components keep their own licenses; [NOTICE](NOTICE) lists them.
+Licensed under the [Apache License 2.0 with the Commons Clause](LICENSE) (same as upstream). See [NOTICE](NOTICE) for third-party component licenses.
