@@ -581,6 +581,12 @@ pub fn sync(db: &Db, api: &HydraApi, finished: &dyn Fn(&str)) -> Result<(), Stri
     Store::of(db).refresh(db, api, None, Duration::ZERO, finished)
 }
 
+/// Syncs a single download source by id. Blocking.
+pub fn sync_one(db: &Db, api: &HydraApi, id: &str, finished: &dyn Fn(&str)) -> Result<(), String> {
+    migrate(db);
+    Store::of(db).refresh(db, api, Some(id), Duration::ZERO, finished)
+}
+
 /// Adds the source at `url` with its downloads. Blocking.
 pub fn add(db: &Db, api: &HydraApi, url: &str) -> Result<(), AddError> {
     let url = fetch::normalize_url(url)

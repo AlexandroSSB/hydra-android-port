@@ -7,7 +7,7 @@ use std::sync::LazyLock;
 use std::time::Duration;
 
 use flate2::Compression;
-use flate2::read::{GzDecoder, MultiGzDecoder};
+use flate2::read::{GzDecoder, MultiGzDecoder, ZlibDecoder};
 use flate2::write::GzEncoder;
 use reqwest::blocking::{Client, Response};
 use reqwest::header;
@@ -43,7 +43,16 @@ impl std::fmt::Display for FetchError {
 /// The URL a source is stored and fetched under, so that one source added in
 /// two ways is still one. None for a URL that cannot be a source.
 pub fn normalize_url(text: &str) -> Option<String> {
-    let mut url = Url::parse(super::titles::trim(text)).ok()?;
+    let trimmed = super::titles::trim(text);
+    if trimmed.starts_with('/') {
+        let url = Url::from_file_path(trimmed).ok()?;
+        return Some(url.into());
+    }
+    let mut url = Url::parse(trimmed).ok()?;
+    if url.scheme() == "file" {
+        let path = url.to_file_path().ok()?;
+        return Url::from_file_path(path).ok().map(Into::into);
+    }
     if !matches!(url.scheme(), "http" | "https") {
         return None;
     }
@@ -90,6 +99,34 @@ pub enum Fetched {
 
 /// Saves the source's JSON at `path`, gzipped.
 pub fn fetch(url: &str, etag: Option<&str>, path: &Path) -> Result<Fetched, FetchError> {
+    if url.starts_with("file://") {
+        let parsed = Url::parse(url).map_err(|e| FetchError::Invalid(e.to_string()))?;
+        let file_path = parsed
+            .to_file_path()
+            .map_err(|_| FetchError::Invalid("invalid file URL".into()))?;
+        let meta = std::fs::metadata(&file_path).map_err(|e| {
+            if e.kind() == std::io::ErrorKind::NotFound {
+                FetchError::Invalid("local source file not found".into())
+            } else {
+                FetchError::Unreachable(e.to_string())
+            }
+        })?;
+        if meta.is_dir() {
+            return Err(FetchError::Invalid("local source path is a directory".into()));
+        }
+        let mut file = BufReader::new(
+            File::open(&file_path).map_err(|e| FetchError::Unreachable(e.to_string()))?,
+        );
+        let is_gzip = std::io::BufRead::fill_buf(&mut file)
+            .map(|b| b.starts_with(&[0x1f, 0x8b]))
+            .unwrap_or(false);
+        let hash = if is_gzip {
+            save_reader(MultiGzDecoder::new(file), path)?
+        } else {
+            save_reader(file, path)?
+        };
+        return Ok(Fetched::Saved { hash, etag: None });
+    }
     static CLIENT: LazyLock<Option<Client>> = LazyLock::new(|| {
         Client::builder()
             .connect_timeout(CONNECT_TIMEOUT)
@@ -105,25 +142,45 @@ pub fn fetch(url: &str, etag: Option<&str>, path: &Path) -> Result<Fetched, Fetc
     let client = CLIENT
         .as_ref()
         .ok_or_else(|| FetchError::Unreachable("no HTTP client".into()))?;
-    let mut request = client
-        .get(url)
-        .header(header::ACCEPT, "*/*")
-        .header(header::ACCEPT_ENCODING, "gzip")
-        .header(HYDRA_HEADER, "true");
-    if let Some(etag) = etag {
-        request = request.header(header::IF_NONE_MATCH, etag);
-    }
-    let response = request.send().map_err(unreachable)?;
-    let status = response.status();
-    if status == reqwest::StatusCode::NOT_MODIFIED && etag.is_some() {
-        return Ok(Fetched::NotModified);
-    }
-    if status.is_server_error() {
-        return Err(FetchError::Unreachable(format!("status {status}")));
-    }
-    if !status.is_success() {
-        return Err(FetchError::Invalid(format!("status {status}")));
-    }
+    let mut attempt = 0u8;
+    let response = loop {
+        attempt += 1;
+        let mut request = client
+            .get(url)
+            .header(header::ACCEPT, "application/json, */*")
+            .header(header::ACCEPT_ENCODING, "gzip, deflate")
+            .header(HYDRA_HEADER, "true");
+        if let Some(etag) = etag {
+            request = request.header(header::IF_NONE_MATCH, etag);
+        }
+        let started = std::time::Instant::now();
+        match request.send() {
+            Ok(resp) => {
+                let status = resp.status();
+                if status == reqwest::StatusCode::NOT_MODIFIED && etag.is_some() {
+                    return Ok(Fetched::NotModified);
+                }
+                if status.is_server_error() {
+                    if attempt < 2 && started.elapsed() < Duration::from_secs(6) {
+                        std::thread::sleep(Duration::from_millis(500));
+                        continue;
+                    }
+                    return Err(FetchError::Unreachable(format!("status {status}")));
+                }
+                if !status.is_success() {
+                    return Err(FetchError::Invalid(format!("status {status}")));
+                }
+                break resp;
+            }
+            Err(err) => {
+                if attempt < 2 && started.elapsed() < Duration::from_secs(6) {
+                    std::thread::sleep(Duration::from_millis(500));
+                    continue;
+                }
+                return Err(unreachable(err));
+            }
+        }
+    };
     let etag = header_text(&response, header::ETAG);
     let hash = save(response, path)?;
     Ok(Fetched::Saved { hash, etag })
@@ -136,11 +193,16 @@ fn header_text(response: &Response, name: header::HeaderName) -> Option<String> 
 
 fn save(response: Response, path: &Path) -> Result<String, FetchError> {
     let encoding = header_text(&response, header::CONTENT_ENCODING).unwrap_or_default();
-    let mut body: Box<dyn Read> = match encoding.to_ascii_lowercase().as_str() {
+    let body: Box<dyn Read> = match encoding.trim().to_ascii_lowercase().as_str() {
         "" | "identity" => Box::new(response),
         "gzip" | "x-gzip" => Box::new(MultiGzDecoder::new(response)),
+        "deflate" => Box::new(ZlibDecoder::new(response)),
         other => return Err(FetchError::Invalid(format!("content encoding {other}"))),
     };
+    save_reader(body, path)
+}
+
+fn save_reader<R: Read>(mut body: R, path: &Path) -> Result<String, FetchError> {
     let disk = |error: std::io::Error| FetchError::Unreachable(error.to_string());
     let file = BufWriter::new(File::create(path).map_err(disk)?);
     let mut out = GzEncoder::new(file, Compression::fast());
@@ -172,6 +234,9 @@ fn save(response: Response, path: &Path) -> Result<String, FetchError> {
         }
         hash.update(part);
         out.write_all(part).map_err(disk)?;
+    }
+    if !started {
+        return Err(FetchError::Invalid("empty source".into()));
     }
     out.finish()
         .and_then(|mut file| file.flush())

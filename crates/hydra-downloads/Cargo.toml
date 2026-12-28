@@ -31,6 +31,9 @@ fs2 = "0.4"
 unicode-normalization = "0.1"
 # GoFile's website token secret comes from running its obfuscated script.
 rquickjs = "0.14"
+
+[target.'cfg(target_os = "android")'.dependencies]
+rquickjs = { version = "0.14", features = ["bindgen"] }
 # The browser User-Agent sent to hosters. The default "fetch" feature
 # downloads the lists in build.rs.
 ua_generator = { version = "0.5.91", default-features = false }

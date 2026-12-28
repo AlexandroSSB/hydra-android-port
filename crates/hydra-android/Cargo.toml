@@ -1,0 +1,38 @@
+[package]
+name = "hydra-android"
+description = "Android JNI bridge and librqbit torrent engine for Hydra Launcher"
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[lib]
+name = "hydra_android"
+crate-type = ["cdylib"]
+
+[dependencies]
+hydra-db = { path = "../hydra-db" }
+hydra-core = { path = "../hydra-core" }
+hydra-cloud-save = { path = "../hydra-cloud-save" }
+hydra-downloads = { path = "../hydra-downloads" }
+hydra-archive = { path = "../hydra-archive" }
+hydra-store = { path = "../hydra-store" }
+
+serde.workspace = true
+serde_json.workspace = true
+log.workspace = true
+tokio.workspace = true
+reqwest.workspace = true
+rustls.workspace = true
+rustls-platform-verifier = "0.7"
+chrono.workspace = true
+base64.workspace = true
+url = "2"
+uuid = { version = "1", features = ["v4"] }
+
+# Android runtime & JNI (0.22 matches rustls-platform-verifier 0.7)
+jni = { version = "0.22", default-features = false }
+android_logger = "0.15"
+
+# Pure-Rust BitTorrent engine (replaces C++ libtorrent on Android)
+librqbit = { version = "8", default-features = false, features = ["rust-tls"] }

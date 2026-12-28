@@ -28,3 +28,11 @@ TO-DO.md
 # Node dependencies and package output
 node_modules/
 /dist/
+
+# Android fork build outputs
+android/.gradle/
+android/.kotlin/
+android/build/
+android/app/build/
+android/local.properties
+android/app/src/main/jniLibs/

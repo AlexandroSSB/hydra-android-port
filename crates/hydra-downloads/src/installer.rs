@@ -312,6 +312,14 @@ pub fn installer_target_directories(
     let env = |name: &str| std::env::var(name).ok().filter(|v| !v.is_empty());
     let directories = if cfg!(windows) {
         windows_target_directories(download_path, &env)
+    } else if cfg!(target_os = "android") {
+        unique([
+            (!download_path.is_empty()).then(|| download_path.to_string()),
+            Some("/sdcard/JuegosPC".to_string()),
+            Some("/sdcard/Games".to_string()),
+            Some("/sdcard/Games/Hydra".to_string()),
+            Some("/sdcard/Download".to_string()),
+        ])
     } else if cfg!(target_os = "linux") {
         let home = std::env::var_os("HOME")
             .map(PathBuf::from)

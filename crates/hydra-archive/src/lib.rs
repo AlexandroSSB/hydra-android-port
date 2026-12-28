@@ -6,20 +6,48 @@
 //! untouched and goes to 7-Zip. One it has started is never handed to 7-Zip,
 //! since part of it is gone: hatchzip finishes it.
 
-/// In-place extraction through hatchzip.
+/// In-place extraction through hatchzip (desktop only).
+#[cfg(not(target_os = "android"))]
 mod in_place_extraction;
+#[cfg(target_os = "android")]
+mod android_extract;
 pub mod seven_zip;
 
 use std::path::Path;
 
+#[cfg(not(target_os = "android"))]
 pub use in_place_extraction::{InPlaceExtractionOptions, InPlaceExtractionResult};
+
+#[cfg(target_os = "android")]
+#[derive(Clone, Debug)]
+pub struct InPlaceExtractionOptions {
+    pub archive_path: String,
+    pub output_path: String,
+    pub allow_fresh: bool,
+    pub resume: bool,
+}
+
+#[cfg(target_os = "android")]
+#[derive(Clone, Debug)]
+pub struct InPlaceExtractionResult {
+    pub status: String,
+    pub message: Option<String>,
+}
 
 /// The archive types Hydra extracts.
 pub const FILE_EXTENSIONS_TO_EXTRACT: [&str; 3] = [".rar", ".zip", ".7z"];
 
 /// Whether an in-place journal lies next to the archive.
 pub fn has_in_place_journal(archive: &Path) -> bool {
-    in_place_extraction::in_place_journal_exists(archive.to_string_lossy().into_owned())
+    #[cfg(not(target_os = "android"))]
+    {
+        in_place_extraction::in_place_journal_exists(archive.to_string_lossy().into_owned())
+    }
+    #[cfg(target_os = "android")]
+    {
+        let _ = archive;
+        false
+    }
 }
 
 /// An archive to extract, and where to.
@@ -37,6 +65,17 @@ pub struct Request<'a> {
 /// Extracts in place when allowed and possible, else with 7-Zip.
 /// `record_start` runs before hatchzip touches the archive, `forget_start`
 /// once it reports the archive untouched. Ok(true) when it extracted.
+#[cfg(target_os = "android")]
+pub fn extract_archive(
+    request: Request,
+    _record_start: &dyn Fn(),
+    _forget_start: &dyn Fn(),
+    on_progress: &dyn Fn(f64),
+) -> Result<bool, String> {
+    android_extract::extract(request.file, request.output, on_progress)
+}
+
+#[cfg(not(target_os = "android"))]
 pub fn extract_archive(
     request: Request,
     record_start: &dyn Fn(),

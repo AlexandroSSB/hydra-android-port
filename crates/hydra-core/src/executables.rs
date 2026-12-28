@@ -108,7 +108,7 @@ pub(crate) fn comparable_name(value: &str) -> Option<String> {
 /// The `executables` of one game: Windows keeps the Windows names, Linux has
 /// the Linux and Windows (Wine) ones, other platforms none.
 fn known_from_api(executables: &Value) -> Vec<Known> {
-    let systems: &[&str] = if cfg!(windows) {
+    let systems: &[&str] = if cfg!(windows) || cfg!(target_os = "android") {
         &["windows"]
     } else if cfg!(target_os = "linux") {
         &["linux", "windows"]
@@ -137,7 +137,7 @@ pub fn normalize_catalog(response: &Value) -> HashMap<String, Vec<Known>> {
                     a.iter()
                         .filter(|e| {
                             let os = e.get("os").and_then(Value::as_str).unwrap_or_default();
-                            if cfg!(windows) {
+                            if cfg!(windows) || cfg!(target_os = "android") {
                                 os == "win32"
                             } else if cfg!(target_os = "linux") {
                                 os == "linux" || os == "win32"

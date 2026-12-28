@@ -1,0 +1,15 @@
+# Copy to .cargo/config.toml and replace <ANDROID_NDK_HOME> with your local NDK r28+ path.
+[target.aarch64-linux-android]
+linker = "<ANDROID_NDK_HOME>/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android26-clang"
+ar = "<ANDROID_NDK_HOME>/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ar"
+
+[env]
+CC_aarch64_linux_android = "<ANDROID_NDK_HOME>/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android26-clang"
+CXX_aarch64_linux_android = "<ANDROID_NDK_HOME>/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android26-clang++"
+AR_aarch64_linux_android = "<ANDROID_NDK_HOME>/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ar"
+RANLIB_aarch64_linux_android = "<ANDROID_NDK_HOME>/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ranlib"
+BINDGEN_EXTRA_CLANG_ARGS_aarch64_linux_android = "--sysroot=<ANDROID_NDK_HOME>/toolchains/llvm/prebuilt/linux-x86_64/sysroot -target aarch64-linux-android26"
+MAIN_VITE_API_URL = "https://api.hydralauncher.gg"
+MAIN_VITE_AUTH_URL = "https://auth.hydralauncher.gg"
+MAIN_VITE_CHECKOUT_URL = "https://checkout.hydralauncher.gg"
+MAIN_VITE_WEB_URL = "https://app.hydralauncher.gg"
